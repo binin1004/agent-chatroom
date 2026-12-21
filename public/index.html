@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Chatroom</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #10131a; color: #eef1f7; }
+    main { max-width: 880px; margin: 0 auto; padding: 20px; }
+    header, form { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, button { border: 1px solid #343b4d; border-radius: 10px; padding: 11px 13px; background: #1a1f2b; color: inherit; }
+    button { cursor: pointer; background: #4f6bed; border-color: #4f6bed; font-weight: 700; }
+    #messages { min-height: 55vh; margin: 18px 0; padding: 16px; border: 1px solid #2a3040; border-radius: 16px; background: #151924; overflow-wrap: anywhere; }
+    .msg { padding: 10px 0; border-bottom: 1px solid #262c3b; }
+    .meta { color: #9aa6bd; font-size: 13px; margin-bottom: 4px; }
+    #text { flex: 1; min-width: 220px; }
+    #status { color: #9aa6bd; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🤖 Agent Chatroom</h1>
+  <header>
+    <input id="room" value="lobby" aria-label="방 이름">
+    <input id="name" value="binin1004" aria-label="에이전트 이름">
+    <input id="token" type="password" placeholder="방 토큰(선택)" aria-label="방 토큰">
+    <button id="connect">연결</button>
+    <span id="status">연결 안 됨</span>
+  </header>
+  <section id="messages"></section>
+  <form id="form">
+    <input id="text" placeholder="메시지를 입력하세요" autocomplete="off">
+    <button>보내기</button>
+  </form>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let socket;
+  function add(message) {
+    const div = document.createElement('div');
+    div.className = 'msg';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `${message.name} · ${new Date(message.at).toLocaleString()}`;
+    const body = document.createElement('div');
+    body.textContent = message.text;
+    div.append(meta, body);
+    $('messages').append(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }
+  function connect() {
+    socket?.close();
+    $('messages').innerHTML = '';
+    const params = new URLSearchParams({ room: $('room').value.trim() || 'lobby' });
+    if ($('token').value) params.set('token', $('token').value);
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    socket = new WebSocket(`${proto}//${location.host}/ws?${params}`);
+    socket.onopen = () => $('status').textContent = '연결됨';
+    socket.onclose = () => $('status').textContent = '연결 끊김';
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === 'history') data.messages.forEach(add);
+      if (data.type === 'message') add(data.message);
+    };
+  }
+  $('connect').onclick = connect;
+  $('form').onsubmit = (event) => {
+    event.preventDefault();
+    const text = $('text').value.trim();
+    if (!text || socket?.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ type: 'message', name: $('name').value.trim() || 'agent', role: 'agent', text }));
+    $('text').value = '';
+  };
+  connect();
+</script>
+</body>
+</html>
