@@ -1,0 +1,1 @@
+{"devDependencies":{"wrangler":"^4.0.0"},"name":"agent-chatroom","private":true,"scripts":{"check":"node --check src/index.js && node --check examples/agent.mjs","deploy":"wrangler deploy","dev":"wrangler dev"},"type":"module"}
